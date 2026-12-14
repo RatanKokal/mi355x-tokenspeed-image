@@ -46,11 +46,13 @@ RUN MAX_JOBS=${MAX_JOBS} \
 # Benchmark client: vllm installed --no-deps into the image's own Python (the one that has ROCm torch). A venv with
 # --system-site-packages could not see the base image's torch. Plain `pip install` below never upgrades already-satisfied
 # packages, so torch/transformers stay as the base image has them.
+COPY install_client_deps.py /tmp/install_client_deps.py
 RUN python3 -m pip install --no-cache-dir --no-deps "vllm==${VLLM_CLIENT_VERSION}" && \
-    python3 -m pip install --no-cache-dir aiohttp datasets pillow regex cachetools pydantic openai tqdm numpy pandas \
-        transformers pybase64 cbor2 msgspec partial-json-parser py-cpuinfo setproctitle blake3 cloudpickle diskcache \
-        fastapi uvicorn prometheus-client prometheus-fastapi-instrumentator psutil pyyaml requests typing_extensions && \
-    python3 -c "import torch; v=torch.__version__; assert torch.version.hip and v.startswith('2.14.0'), v"
+    python3 -m pip list --format=freeze > /tmp/constraints.txt && \
+    python3 /tmp/install_client_deps.py /tmp/constraints.txt && \
+    python3 -m pip install --no-cache-dir -c /tmp/constraints.txt uvloop && \
+    python3 -c "import torch; v=torch.__version__; assert torch.version.hip and v.startswith('2.14.0'), v" && \
+    rm -f /tmp/constraints.txt /tmp/install_client_deps.py
 
 # Build-time smoke tests: fail the image if the server CLI or the bench client is broken
 RUN set -eux; \
