@@ -1,5 +1,5 @@
 # TokenSpeed on MI355X (gfx950), built from source at a pinned commit, following upstream docker/Dockerfile.amd.
-# Bench client = `vllm bench serve` (pip vllm, --no-deps, in a venv that reuses the image's ROCm torch) so the sweep is
+# Bench client = `vllm bench serve` (pip vllm, --no-deps, into the image Python, next to ROCm torch) so the sweep is
 # byte-for-byte the same harness as mi355x-atom-image.
 FROM lightseekorg/tokenspeed-runner-amd:rocm7.2.4-pytorch-2.14.0-gfx950
 
@@ -43,13 +43,14 @@ RUN MAX_JOBS=${MAX_JOBS} \
     python3 test/ci_system/verify_rocm_stack.py mooncake \
         tokenspeed-kernel/python/requirements/rocm-thirdparty.txt
 
-# Benchmark client in its own venv: vllm without deps, everything else from system site-packages (ROCm torch stays untouched)
-RUN python3 -m venv --system-site-packages /opt/benchvenv && \
-    /opt/benchvenv/bin/pip install --no-cache-dir --no-deps "vllm==${VLLM_CLIENT_VERSION}" && \
-    /opt/benchvenv/bin/pip install --no-cache-dir aiohttp datasets pillow regex cachetools pydantic openai tqdm numpy pandas \
+# Benchmark client: vllm installed --no-deps into the image's own Python (the one that has ROCm torch). A venv with
+# --system-site-packages could not see the base image's torch. Plain `pip install` below never upgrades already-satisfied
+# packages, so torch/transformers stay as the base image has them.
+RUN python3 -m pip install --no-cache-dir --no-deps "vllm==${VLLM_CLIENT_VERSION}" && \
+    python3 -m pip install --no-cache-dir aiohttp datasets pillow regex cachetools pydantic openai tqdm numpy pandas \
         transformers pybase64 cbor2 msgspec partial-json-parser py-cpuinfo setproctitle blake3 cloudpickle diskcache \
-        fastapi uvicorn prometheus-client prometheus-fastapi-instrumentator psutil pyyaml requests typing_extensions
-RUN ln -sf /opt/benchvenv/bin/vllm /usr/local/bin/vllm
+        fastapi uvicorn prometheus-client prometheus-fastapi-instrumentator psutil pyyaml requests typing_extensions && \
+    python3 -c "import torch; v=torch.__version__; assert torch.version.hip and v.startswith('2.14.0'), v"
 
 # Build-time smoke tests: fail the image if the server CLI or the bench client is broken
 RUN set -eux; \

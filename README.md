@@ -21,7 +21,7 @@ Server: prefix caching off, kvstore off, GPU mem util 0.9, `--max-num-seqs 256`,
 Arms: `tokenspeed` (bf16 KV default), `tokenspeed_fp8kv` (upstream's gpt-oss recipe uses fp8 KV).
 
 ## Notes / risks to check on first run
-- The bench client is `vllm==0.31.0` installed `--no-deps` in `/opt/benchvenv` (symlinked as `vllm`); build smoke test runs
+- The bench client is `vllm==0.31.0` installed `--no-deps` into the image Python (no venv); build smoke test runs
   `vllm bench serve --help`. If a runtime import is missing, add it to the venv pip line in the Dockerfile.
 - TokenSpeed's upstream gpt-oss recipes are TP4 and 8-GPU DP/EP Petit MegaMoE; TP=1 here is chosen to match the ATOM runs
   and is untested upstream. If it OOMs/fails, check the serve log first.
